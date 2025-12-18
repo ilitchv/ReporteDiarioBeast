@@ -1,0 +1,1819 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Beast Analytics & Reports</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    /* =================== RESET & BASE =================== */
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    
+    :root {
+      /* --- BEAST READER THEME (DARK) --- */
+      --main-bg: #111827;
+      --panel-bg: #1f2937;
+      --main-text: #f3f4f6;
+      --muted-text: #9ca3af;
+      --accent-color: #06b6d4;
+      --accent-hover: #0891b2;
+      --border-color: #4B5563; /* Más claro para mejor visibilidad */
+      --input-bg: #374151; /* Fondo inputs dark mode */
+      
+      --danger-color: #ef4444; 
+      --success-color: #10b981;
+      --warning-color: #f59e0b;
+      --purple-color: #a855f7;
+
+      /* Estado Específico */
+      --status-sync: #10b981;   
+      --status-warn: #f59e0b;   
+      --status-err: #ef4444;    
+
+      /* --- NEW LIGHT MODE (Beige/Brown) --- */
+      --light-bg: #f5f5dc;      /* Beige claro */
+      --light-panel: #fff8e1;   /* Crema suave */
+      --light-text: #3e2723;    /* Marrón café oscuro */
+      --light-muted: #5d4037;   /* Marrón medio */
+      --light-accent: #795548;  /* Marrón acento */
+      --light-accent-hover: #5d4037;
+      --light-border: #d7ccc8;  /* Borde suave */
+    }
+
+    body {
+      background: var(--main-bg);
+      color: var(--main-text);
+      font-family: 'Inter', 'Segoe UI', Roboto, sans-serif;
+      font-size: 15px; 
+      overflow: hidden; /* Prevent body scroll, use inner scroll areas */
+      line-height: 1.5;
+    }
+    .hidden { display: none !important; }
+
+    /* =================== MODO CLARO REFINED =================== */
+    body.light-mode {
+      background: var(--light-bg);
+      color: var(--light-text);
+      --main-bg: var(--light-bg);
+      --panel-bg: var(--light-panel);
+      --main-text: var(--light-text);
+      --accent-color: var(--light-accent);
+      --border-color: var(--light-border);
+      --muted-text: var(--light-muted);
+      --accent-hover: --light-accent-hover;
+      --input-bg: #fff;
+    }
+
+    body.light-mode .sidebar { background: var(--light-panel); border-right: 1px solid var(--light-border); }
+    body.light-mode .sidebar button { color: var(--light-text); border-bottom: 1px solid var(--light-border); }
+    body.light-mode .sidebar button:hover { background: rgba(121, 85, 72, 0.1); }
+    body.light-mode .sidebar button.active { background: rgba(121, 85, 72, 0.2); color: var(--light-accent); border-right: 3px solid var(--light-accent); }
+    
+    body.light-mode .top-bar, body.light-mode .dash-top-bar { background: var(--light-panel); border-bottom: 1px solid var(--light-border); }
+    
+    body.light-mode .kpi-card, 
+    body.light-mode .chart-container, 
+    body.light-mode .totals-section, 
+    body.light-mode .cuadre-section, 
+    body.light-mode .accordion, 
+    body.light-mode .manual-content, 
+    body.light-mode .weekly-card,
+    body.light-mode .dash-table {
+        background: #fff; /* Cards slightly lighter than bg */
+        border: 1px solid var(--light-border);
+        box-shadow: 0 2px 4px rgba(62, 39, 35, 0.05);
+        color: var(--light-text);
+    }
+
+    /* INPUTS GLOBALES */
+    input { 
+        background: var(--input-bg); 
+        border: 1px solid var(--border-color); 
+        color: var(--main-text); 
+        border-radius: 4px;
+    }
+    input:focus { 
+        border-color: var(--accent-color); 
+        box-shadow: 0 0 0 1px var(--accent-color);
+        outline: none;
+    }
+
+    body.light-mode input { 
+        background: #fff; 
+        border: 1px solid var(--light-border); 
+        color: var(--light-text); 
+    }
+    body.light-mode input:focus { 
+        border-color: var(--light-accent); 
+        box-shadow: 0 0 0 2px rgba(121, 85, 72, 0.2); 
+    }
+
+    body.light-mode .btnNeon, body.light-mode .btnDash { 
+        background: #fff; 
+        color: var(--light-accent); 
+        border: 1px solid var(--light-accent); 
+    }
+    body.light-mode .btnNeon:hover, body.light-mode .btnDash:hover { 
+        background: var(--light-accent); 
+        color: #fff; 
+    }
+    body.light-mode .btnGoReports { 
+        background: var(--light-accent) !important; 
+        color: #fff !important; 
+    }
+    
+    body.light-mode .report-table thead th {
+        background: rgba(121, 85, 72, 0.1);
+        color: var(--light-text);
+    }
+
+    /* =================== LAYOUT =================== */
+    .container { display: flex; width: 100vw; height: 100vh; position: relative; }
+    input[type=number]::-webkit-outer-spin-button, input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    input[type=number] { -moz-appearance: textfield; }
+
+    /* =================== DASHBOARD =================== */
+    .dashboard-container { width: 100vw; height: 100vh; overflow-y: auto; background: var(--main-bg); display: flex; flex-direction: column; }
+    .dash-top-bar { padding: 1rem 2rem; background: var(--main-bg); border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; }
+    .logo-area { font-size: 1.25rem; font-weight: 700; letter-spacing: 0.5px; color: var(--main-text); display: flex; align-items: center; gap: 10px; }
+    .logo-badge { background: var(--accent-color); color: #000; padding: 4px 8px; border-radius: 4px; font-weight: 900; font-size: 0.9rem; }
+    .dash-controls { display: flex; gap: 1rem; align-items: flex-end; flex-wrap: wrap; }
+    .dash-controls label { font-size: 0.75rem; color: var(--muted-text); margin-bottom: 4px; display: block; font-weight: 600; text-transform: uppercase; }
+    input[type="date"], input[type="text"], input[type="number"] { padding: 0.5rem 0.8rem; font-size: 0.9rem; transition: border-color 0.2s; }
+    
+    .btnDash { background: transparent; color: var(--accent-color); border: 1px solid var(--border-color); border-radius: 6px; padding: 0.5rem 1.2rem; cursor: pointer; font-size: 0.9rem; font-weight: 600; transition: all 0.2s; }
+    .btnDash:hover { border-color: var(--accent-color); background: rgba(6, 182, 212, 0.1); }
+    .btnPrimary { background: var(--accent-color) !important; color: #000 !important; border: 1px solid var(--accent-color) !important; }
+    .btnPrimary:hover { background: var(--accent-hover) !important; transform: translateY(-1px); }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.5rem; padding: 2rem; }
+    .kpi-card { background: var(--panel-bg); border-radius: 12px; padding: 1.5rem; border: 1px solid var(--border-color); position: relative; display: flex; flex-direction: column; justify-content: space-between; min-height: 120px; }
+    .kpi-title { font-size: 0.8rem; color: var(--muted-text); margin-bottom: 0.5rem; text-transform: uppercase; letter-spacing: 1px; font-weight: 600; }
+    .kpi-value { font-size: 2rem; font-weight: 700; color: var(--main-text); margin-top: auto; }
+    .kpi-indicator { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; position: absolute; top: 1.5rem; right: 1.5rem; opacity: 0.2; }
+    .kpi-card.sales .kpi-indicator { background: var(--accent-color); color: var(--accent-color); }
+    .kpi-card.profit .kpi-indicator { background: var(--success-color); color: var(--success-color); }
+    .kpi-card.outflow .kpi-indicator { background: var(--danger-color); color: var(--danger-color); }
+
+    .charts-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem; padding: 0 2rem 2rem 2rem; }
+    @media (max-width: 1024px) { .charts-grid { grid-template-columns: 1fr; } }
+    .chart-container { background: var(--panel-bg); border: 1px solid var(--border-color); border-radius: 12px; padding: 1.5rem; height: 400px; }
+    .chart-header { font-size: 1rem; font-weight: 600; color: var(--main-text); margin-bottom: 1rem; }
+
+    .summary-table-container { padding: 0 2rem 2rem 2rem; }
+    .dash-table { width: 100%; border-collapse: separate; border-spacing: 0; color: var(--main-text); background: var(--panel-bg); border-radius: 12px; overflow: hidden; border: 1px solid var(--border-color); }
+    .dash-table th { text-align: left; padding: 1rem; background: rgba(0,0,0,0.2); border-bottom: 1px solid var(--border-color); color: var(--muted-text); font-weight: 600; font-size: 0.85rem; text-transform: uppercase; }
+    .dash-table td { padding: 1rem; border-bottom: 1px solid var(--border-color); font-size: 0.95rem; }
+    .dash-table tr:last-child td { border-bottom: none; }
+
+    /* =================== APP LAYOUT =================== */
+    .sidebar { width: 230px; background: var(--main-bg); border-right: 1px solid var(--border-color); display: flex; flex-direction: column; overflow-y: auto; flex-shrink: 0; transition: transform 0.3s ease; }
+    .sidebar button { display: block; width: 100%; padding: 1rem 1.5rem; background: transparent; border: none; color: var(--muted-text); font-size: 0.95rem; border-bottom: 1px solid var(--border-color); cursor: pointer; text-align: left; transition: all 0.2s; }
+    .sidebar button:hover { background: rgba(255,255,255,0.03); color: var(--main-text); }
+    .sidebar button.active { background: rgba(6, 182, 212, 0.1); color: var(--accent-color); border-right: 3px solid var(--accent-color); font-weight: 600; }
+    
+    .sidebar-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; display: none; backdrop-filter: blur(2px); }
+    .sidebar-backdrop.active { display: block; }
+
+    .main-content { flex: 1; display: flex; flex-direction: column; overflow-x: hidden; width: 100%; position: relative; }
+    .top-bar { display: flex; align-items: center; justify-content: space-between; padding: 0.8rem 1.5rem; background: var(--main-bg); border-bottom: 1px solid var(--border-color); }
+    .top-bar-left, .top-bar-right { display: flex; gap: 0.8rem; align-items: center; }
+    .menu-toggle-btn { display: none; background: transparent; color: var(--main-text); border: 1px solid var(--border-color); border-radius: 4px; padding: 0.3rem 0.6rem; cursor: pointer; font-size: 1.2rem; }
+
+    .btnNeon { background: var(--panel-bg); color: var(--accent-color); border: 1px solid var(--accent-color); border-radius: 6px; padding: 0.4rem 1rem; cursor: pointer; font-size: 0.85rem; font-weight: 600; transition: all 0.2s; white-space: nowrap; }
+    .btnNeon:hover { background: var(--accent-color); color: #000; }
+    
+    .btnLockDay {
+      display: inline-flex; align-items: center; justify-content: center;
+      background: transparent; color: var(--muted-text); border: 1px solid var(--muted-text);
+      border-radius: 50%; width: 36px;  height: 36px; padding: 6px;
+      cursor: pointer; transition: all 0.2s;
+    }
+    .btnLockDay svg { width: 18px; height: 18px; fill: currentColor; }
+    .btnLockDay:hover { border-color: var(--accent-color); color: var(--accent-color); }
+    .btnLockDay.locked { background: rgba(239, 68, 68, 0.1); border-color: var(--danger-color); color: var(--danger-color); }
+
+    .scroll-area { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 1.5rem; background: var(--main-bg); width: 100%; }
+
+    /* RESPONSIVE Sidebar & Layout */
+    @media (max-width: 1024px) {
+        .sidebar { 
+            position: fixed; 
+            top: 0; 
+            bottom: 0; 
+            left: 0; 
+            width: 260px; 
+            transform: translateX(-100%); 
+            background: var(--panel-bg); 
+            z-index: 1001; 
+            box-shadow: 2px 0 10px rgba(0,0,0,0.5);
+        }
+        .sidebar.open { transform: translateX(0); }
+        .menu-toggle-btn { display: block; }
+        .top-bar { padding: 0.5rem 1rem; }
+        .kpi-grid, .charts-grid, .summary-table-container { padding: 1rem; }
+        .btnDash { width: 100%; text-align: center; }
+        .logo-area { font-size: 1rem; }
+        
+        /* Ajuste Dashboard en Movil */
+        .dash-controls { flex-direction: column; align-items: stretch; width: 100%; }
+        .dash-controls input { width: 100%; }
+    }
+
+    /* =================== TABLA PÁGINAS (DIARIO) =================== */
+    .table-responsive {
+        width: 100%;
+        margin-bottom: 1rem;
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+        /* Quitamos el overflow automático para forzar ajuste en móvil */
+    }
+
+    .report-table { width: 100%; border-collapse: collapse; color: var(--main-text); }
+    .report-table thead th, .report-table tbody td { font-size: 0.9rem; text-align: center; border-bottom: 1px solid var(--border-color); vertical-align: middle; padding: 0.5rem; }
+    .report-table thead th { background: rgba(0,0,0,0.2); color: var(--accent-color); border-bottom: 2px solid var(--border-color); font-weight: 600; }
+    .report-table input { text-align: center; background: transparent; border: 1px solid transparent; width: 100%; box-sizing: border-box; }
+    
+    /* INPUTS EN LA TABLA EN DARK MODE */
+    .report-table input:not(:focus) {
+        border: 1px solid var(--border-color); /* Borde visible en reposo */
+        background-color: rgba(255,255,255,0.03); /* Ligeramente más claro */
+    }
+    .report-table input:focus { border-color: var(--accent-color); background: rgba(0,0,0,0.2); }
+    body.light-mode .report-table input:focus { background: #fff; }
+
+    .pageBtn { background: var(--purple-color); color: #fff; border: none; border-radius: 4px; padding: 0.4rem 0.8rem; cursor: pointer; font-size: 0.9rem; transition: opacity 0.2s; min-width: 30px; }
+    .pageBtn:hover { opacity: 0.8; }
+    .pageBtn[disabled] { background: var(--muted-text); cursor: not-allowed; }
+
+    .totals-section, .cuadre-section, .weekly-card { border: 1px solid var(--border-color); border-radius: 12px; padding: 1.5rem; margin-bottom: 1.5rem; background: var(--panel-bg); }
+    .totals-section h3, .cuadre-section h3, .weekly-card h3 { color: var(--accent-color); margin-bottom: 1rem; font-size: 1.1rem; font-weight: 600; }
+
+    .weekly-table { width: 100%; border-collapse: separate; border-spacing: 0; margin-bottom: 0; }
+    .weekly-table thead th { text-align: center; padding: 0.8rem; background: rgba(0,0,0,0.2); border-bottom: 1px solid var(--border-color); color: var(--muted-text); font-weight: 600; font-size: 0.9rem; }
+    .weekly-table tbody td { text-align: center; padding: 0.8rem; border-bottom: 1px solid var(--border-color); color: var(--main-text); font-size: 0.95rem; }
+    .weekly-table tbody tr:last-child td { border-bottom: none; font-weight: 700; background: rgba(0,0,0,0.1); }
+
+    /* --- ESTILOS CONTROL HEADER (SUCURSAL / FECHA) --- */
+    /* Por defecto (PC/Tablet) en línea */
+    .header-controls { 
+        display: flex; 
+        align-items: center; 
+        gap: 2rem; 
+        margin-bottom: 1.5rem; 
+        flex-wrap: wrap; 
+    }
+    .control-group {
+        display: flex;
+        align-items: center;
+        gap: 0.8rem;
+    }
+    .control-group label {
+        font-weight: 600;
+        font-size: 0.95rem;
+        color: var(--muted-text);
+        white-space: nowrap;
+    }
+    body.light-mode .control-group label { color: var(--light-muted); }
+    .control-group input {
+        text-align: center;
+        width: 200px;
+    }
+
+    /* Reglas especificas para CELULARES (Pantallas muy estrechas) */
+    @media (max-width: 600px) {
+        .scroll-area { padding: 0.5rem; }
+        .dash-top-bar { padding: 1rem; }
+        
+        /* Forzar tabla compacta sin scroll horizontal */
+        .table-responsive { overflow-x: hidden; } /* No scroll */
+        .report-table { width: 100%; table-layout: fixed; } /* Ancho fijo */
+        .report-table th, .report-table td {
+            padding: 4px 2px;
+            font-size: 0.75rem; /* Texto más pequeño */
+        }
+        .report-table input {
+            font-size: 0.8rem;
+            padding: 2px;
+            height: 28px; /* Input más bajo */
+        }
+        .col-page { width: 35px; } /* Columna #Pag estrecha */
+        .pageBtn { padding: 2px 4px; font-size: 0.7rem; min-width: 20px; }
+
+        /* Controles Cabecera en celular: Uno debajo del otro para que quepan */
+        .header-controls { gap: 0.8rem; align-items: stretch; }
+        .control-group { justify-content: space-between; width: 100%; }
+        .control-group input { width: 60%; }
+    }
+
+    /* Tablets (entre 600px y 1024px): Asegurar que cabecera se ve en línea */
+    @media (min-width: 601px) and (max-width: 1024px) {
+        .header-controls { flex-direction: row; justify-content: flex-start; }
+    }
+
+    .form-group { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.8rem; }
+    .form-group label { flex-basis: 45%; text-align: left; font-size:0.9rem; color: var(--muted-text); }
+    body.light-mode .form-group label { color: var(--light-text); }
+    .form-group input { flex-basis: 50%; font-size:0.9rem; }
+
+    /* =================== MODAL SALIDAS =================== */
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.8); display: none; justify-content: center; align-items: center; z-index: 99999; }
+    .modal { background: var(--panel-bg); border: 1px solid var(--border-color); border-radius: 12px; padding: 2rem; width: 90%; max-width: 600px; position: relative; color: var(--main-text); }
+    .modal h3 { margin-bottom: 1rem; text-align: center; font-size: 1.4rem; color: var(--accent-color); }
+    .closeModal { position: absolute; top: 10px; right: 10px; background: var(--danger-color); color: #fff; border: none; border-radius: 4px; padding: 0.4rem 0.8rem; cursor: pointer; }
+    .modal table { width: 100%; margin: 1rem 0; border-collapse: collapse; }
+    .modal table td { border-bottom: 1px solid var(--border-color); padding: 0.5rem; text-align: center; }
+    .addPrizeBtn { background: transparent; color: var(--purple-color); border: 1px solid var(--purple-color); border-radius: 4px; cursor: pointer; padding: 0.4rem 0.8rem; margin-bottom: 1rem; width: 100%; }
+    .addPrizeBtn:hover { background: var(--purple-color); color: #fff; }
+    .paidBtn, .pendingBtn { font-size: 0.8rem; padding: 0.2rem 0.5rem; cursor: pointer; margin-right: 0.3rem; border: none; border-radius: 4px; color: #fff; }
+    .paidBtn { background: var(--danger-color); }
+    .pendingBtn { background: var(--purple-color); }
+
+    /* =================== ACCORDION =================== */
+    .accordion { margin-bottom: 1rem; border: 1px solid var(--border-color); border-radius: 8px; background: var(--panel-bg); overflow: hidden; }
+    .accordion-header { padding: 1rem; cursor: pointer; font-weight: 600; color: var(--main-text); background: rgba(255,255,255,0.02); display: flex; justify-content: space-between; align-items: center; }
+    .accordion-header:hover { background: rgba(255,255,255,0.05); }
+    .accordion-content { display: none; padding: 1.5rem; border-top: 1px solid var(--border-color); }
+    
+    #cloudStatus { font-size: 1.2rem; margin-right: 1rem; cursor: help; }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "react": "https://esm.sh/react@^19.2.3",
+      "react-dom/": "https://esm.sh/react-dom@^19.2.3/",
+      "react/": "https://esm.sh/react@^19.2.3/"
+    }
+  }
+  </script>
+</head>
+<body>
+
+<!-- Hidden Root for React Compatibility -->
+<div id="root" style="display:none;"></div>
+
+<!-- ========================= DASHBOARD VIEW ========================= -->
+<div class="dashboard-container" id="dashboardView">
+    <div class="dash-top-bar">
+        <div class="logo-area">
+            <span class="logo-badge">BR</span>
+            <span>BEAST ANALYTICS</span>
+        </div>
+        <div class="dash-controls">
+            <div style="display:flex; flex-direction:column;">
+                <label>Desde</label>
+                <input type="date" id="dashStart">
+            </div>
+            <div style="display:flex; flex-direction:column;">
+                <label>Hasta</label>
+                <input type="date" id="dashEnd">
+            </div>
+            <button class="btnDash" onclick="fetchDashStats()">Analizar</button>
+            <button class="btnDash btnPrimary btnGoReports" onclick="switchView('reports')">Ir a Reportes</button>
+        </div>
+    </div>
+
+    <!-- KPI Cards -->
+    <div class="kpi-grid">
+        <div class="kpi-card sales">
+            <div class="kpi-title">Ventas Brutas</div>
+            <div class="kpi-value" id="kpiSales">$0.00</div>
+            <div class="kpi-indicator"></div>
+        </div>
+        <div class="kpi-card profit">
+            <div class="kpi-title">Ganancia Neta</div>
+            <div class="kpi-value" id="kpiProfit">$0.00</div>
+            <div class="kpi-indicator"></div>
+        </div>
+        <div class="kpi-card outflow">
+            <div class="kpi-title">Total Salidas</div>
+            <div class="kpi-value" id="kpiOutflows">$0.00</div>
+            <div class="kpi-indicator"></div>
+        </div>
+        <div class="kpi-card volume">
+            <div class="kpi-title">Volumen (Cent/Pul)</div>
+            <div class="kpi-value" id="kpiVolume">0 / 0</div>
+        </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="charts-grid">
+        <div class="chart-container">
+            <div class="chart-header">Tendencia de Ventas vs Salidas</div>
+            <div style="position: relative; height: 90%; width: 100%">
+                <canvas id="trendChart"></canvas>
+            </div>
+        </div>
+        <div class="chart-container">
+            <div class="chart-header">Distribución Volumen</div>
+            <div style="position: relative; height: 90%; width: 100%">
+                <canvas id="volChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Consolidated Table -->
+    <div class="summary-table-container">
+        <h3 style="margin-bottom:1rem; color:var(--accent-color); font-size:1rem;">Resumen Consolidado del Periodo</h3>
+        <div class="table-responsive">
+            <table class="dash-table">
+                <thead>
+                    <tr>
+                        <th>Concepto</th>
+                        <th>Total</th>
+                    </tr>
+                </thead>
+                <tbody id="dashTableBody">
+                    <!-- Filled via JS -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- ========================= REPORTS ENTRY VIEW ========================= -->
+<div class="container hidden" id="mainContainer">
+  <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
+
+  <div class="sidebar" id="sidebarMenu">
+    <div style="padding: 1.5rem; font-weight: 700; font-size: 1.2rem; color: var(--main-text); border-bottom: 1px solid var(--border-color);">
+        BEAST <span style="color:var(--accent-color)">REPORT</span>
+    </div>
+    <button class="btnDash" style="margin:1rem; width:85%; background:rgba(255,255,255,0.05); border-color:var(--border-color); color:var(--muted-text);" onclick="switchView('dashboard')">← Dashboard</button>
+    
+    <button class="tabBtn active" data-tab="tabDay1">Lunes</button>
+    <button class="tabBtn" data-tab="tabDay2">Martes</button>
+    <button class="tabBtn" data-tab="tabDay3">Miércoles</button>
+    <button class="tabBtn" data-tab="tabDay4">Jueves</button>
+    <button class="tabBtn" data-tab="tabDay5">Viernes</button>
+    <button class="tabBtn" data-tab="tabDay6">Sábado</button>
+    <button class="tabBtn" data-tab="tabDay7">Domingo</button>
+    <button class="tabBtn" data-tab="tabWeekly">Semanal</button>
+    <button class="tabBtn" data-tab="tabPremios">Cálculo Premios</button>
+    <button class="tabBtn" data-tab="tabManual">Manual</button>
+  </div>
+
+  <div class="main-content">
+    <div class="top-bar">
+      <div class="top-bar-left">
+        <button id="menuToggle" class="menu-toggle-btn">☰</button>
+        <button class="btnNeon" id="btnToggleTheme">Dark/Light</button>
+        <div style="display:flex; flex-direction:column; justify-content:center; margin-left:10px;">
+            <label style="font-size:0.7rem; color:var(--muted-text); margin-bottom:2px; font-weight:600;">SEMANA</label>
+            <input type="date" id="globalWeekSelector" style="padding:0.3rem;">
+        </div>
+      </div>
+      <div class="top-bar-right">
+        <span id="cloudStatus" title="Estado de la Nube">☁️</span>
+        <button class="btnNeon" id="btnExportExcel">Excel</button>
+        <button class="btnNeon" id="btnExportPDF">Captura</button>
+      </div>
+    </div>
+
+    <div class="scroll-area">
+      <!-- DÍA 1 -->
+      <div id="captureContent_day1" class="capture-content-wrapper">
+          <div id="tabDay1" class="tabContent active">
+            <div style="display:flex;align-items:center;justify-content:space-between; flex-wrap: wrap; gap: 1rem;">
+              <h2 id="titleDay1" style="margin-bottom: 0.5rem; font-size:1.5rem;">Reporte Diario</h2>
+              <div style="display:flex;gap:0.5rem; flex-wrap: wrap;">
+                <button class="btnNeon" onclick="resetDay('day1')">Reset</button>
+                <button class="btnNeon" id="addPageBtn_day1" onclick="addPageRow('day1')">+ Página</button>
+                <button class="btnLockDay" id="lockDay1Btn" data-day="day1">
+                    <svg viewBox="0 0 24 24"><path d="M12 17a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm6-9h-1V6a5 5 0 0 0-10 0v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zM9 6a3 3 0 1 1 6 0v2H9V6z"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="header-controls">
+              <div class="control-group">
+                  <label>Sucursal</label>
+                  <input type="text" class="sucursalGlobalInput" oninput="updateSucursal(this.value)">
+              </div>
+              <div class="control-group">
+                  <label>Fecha</label>
+                  <input type="date" id="fechaInput_day1" class="fechaInput" onchange="updateDateField('day1', this.value)">
+              </div>
+            </div>
+            <div id="day1Container"></div> 
+          </div>
+      </div>
+
+      <!-- DÍA 2 -->
+      <div id="captureContent_day2" class="capture-content-wrapper" style="display:none;">
+          <div id="tabDay2" class="tabContent">
+            <div style="display:flex;align-items:center;justify-content:space-between; flex-wrap: wrap; gap: 1rem;">
+              <h2 id="titleDay2" style="margin-bottom: 0.5rem;">Reporte Diario</h2>
+              <div style="display:flex;gap:0.5rem; flex-wrap: wrap;">
+                <button class="btnNeon" onclick="resetDay('day2')">Reset</button>
+                <button class="btnNeon" id="addPageBtn_day2" onclick="addPageRow('day2')">+ Página</button>
+                <button class="btnLockDay" id="lockDay2Btn" data-day="day2">
+                    <svg viewBox="0 0 24 24"><path d="M12 17a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm6-9h-1V6a5 5 0 0 0-10 0v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zM9 6a3 3 0 1 1 6 0v2H9V6z"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="header-controls">
+              <div class="control-group"><label>Sucursal</label><input type="text" class="sucursalGlobalInput" oninput="updateSucursal(this.value)"></div>
+              <div class="control-group"><label>Fecha</label><input type="date" id="fechaInput_day2" class="fechaInput" onchange="updateDateField('day2', this.value)"></div>
+            </div>
+            <div id="day2Container"></div>
+          </div>
+      </div>
+
+      <!-- DÍA 3 -->
+      <div id="captureContent_day3" class="capture-content-wrapper" style="display:none;">
+          <div id="tabDay3" class="tabContent">
+            <div style="display:flex;align-items:center;justify-content:space-between; flex-wrap: wrap; gap: 1rem;">
+              <h2 id="titleDay3" style="margin-bottom: 0.5rem;">Reporte Diario</h2>
+              <div style="display:flex;gap:0.5rem; flex-wrap: wrap;">
+                <button class="btnNeon" onclick="resetDay('day3')">Reset</button>
+                <button class="btnNeon" id="addPageBtn_day3" onclick="addPageRow('day3')">+ Página</button>
+                <button class="btnLockDay" id="lockDay3Btn" data-day="day3">
+                    <svg viewBox="0 0 24 24"><path d="M12 17a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm6-9h-1V6a5 5 0 0 0-10 0v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zM9 6a3 3 0 1 1 6 0v2H9V6z"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="header-controls">
+              <div class="control-group"><label>Sucursal</label><input type="text" class="sucursalGlobalInput" oninput="updateSucursal(this.value)"></div>
+              <div class="control-group"><label>Fecha</label><input type="date" id="fechaInput_day3" class="fechaInput" onchange="updateDateField('day3', this.value)"></div>
+            </div>
+            <div id="day3Container"></div>
+          </div>
+      </div>
+
+      <!-- DÍA 4 -->
+      <div id="captureContent_day4" class="capture-content-wrapper" style="display:none;">
+          <div id="tabDay4" class="tabContent">
+            <div style="display:flex;align-items:center;justify-content:space-between; flex-wrap: wrap; gap: 1rem;">
+              <h2 id="titleDay4" style="margin-bottom: 0.5rem;">Reporte Diario</h2>
+              <div style="display:flex;gap:0.5rem; flex-wrap: wrap;">
+                <button class="btnNeon" onclick="resetDay('day4')">Reset</button>
+                <button class="btnNeon" id="addPageBtn_day4" onclick="addPageRow('day4')">+ Página</button>
+                <button class="btnLockDay" id="lockDay4Btn" data-day="day4">
+                    <svg viewBox="0 0 24 24"><path d="M12 17a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm6-9h-1V6a5 5 0 0 0-10 0v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zM9 6a3 3 0 1 1 6 0v2H9V6z"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="header-controls">
+              <div class="control-group"><label>Sucursal</label><input type="text" class="sucursalGlobalInput" oninput="updateSucursal(this.value)"></div>
+              <div class="control-group"><label>Fecha</label><input type="date" id="fechaInput_day4" class="fechaInput" onchange="updateDateField('day4', this.value)"></div>
+            </div>
+            <div id="day4Container"></div>
+          </div>
+      </div>
+
+      <!-- DÍA 5 -->
+      <div id="captureContent_day5" class="capture-content-wrapper" style="display:none;">
+          <div id="tabDay5" class="tabContent">
+            <div style="display:flex;align-items:center;justify-content:space-between; flex-wrap: wrap; gap: 1rem;">
+              <h2 id="titleDay5" style="margin-bottom: 0.5rem;">Reporte Diario</h2>
+              <div style="display:flex;gap:0.5rem; flex-wrap: wrap;">
+                <button class="btnNeon" onclick="resetDay('day5')">Reset</button>
+                <button class="btnNeon" id="addPageBtn_day5" onclick="addPageRow('day5')">+ Página</button>
+                <button class="btnLockDay" id="lockDay5Btn" data-day="day5">
+                    <svg viewBox="0 0 24 24"><path d="M12 17a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm6-9h-1V6a5 5 0 0 0-10 0v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zM9 6a3 3 0 1 1 6 0v2H9V6z"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="header-controls">
+              <div class="control-group"><label>Sucursal</label><input type="text" class="sucursalGlobalInput" oninput="updateSucursal(this.value)"></div>
+              <div class="control-group"><label>Fecha</label><input type="date" id="fechaInput_day5" class="fechaInput" onchange="updateDateField('day5', this.value)"></div>
+            </div>
+            <div id="day5Container"></div>
+          </div>
+      </div>
+
+      <!-- DÍA 6 -->
+      <div id="captureContent_day6" class="capture-content-wrapper" style="display:none;">
+          <div id="tabDay6" class="tabContent">
+            <div style="display:flex;align-items:center;justify-content:space-between; flex-wrap: wrap; gap: 1rem;">
+              <h2 id="titleDay6" style="margin-bottom: 0.5rem;">Reporte Diario</h2>
+              <div style="display:flex;gap:0.5rem; flex-wrap: wrap;">
+                <button class="btnNeon" onclick="resetDay('day6')">Reset</button>
+                <button class="btnNeon" id="addPageBtn_day6" onclick="addPageRow('day6')">+ Página</button>
+                <button class="btnLockDay" id="lockDay6Btn" data-day="day6">
+                    <svg viewBox="0 0 24 24"><path d="M12 17a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm6-9h-1V6a5 5 0 0 0-10 0v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zM9 6a3 3 0 1 1 6 0v2H9V6z"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="header-controls">
+              <div class="control-group"><label>Sucursal</label><input type="text" class="sucursalGlobalInput" oninput="updateSucursal(this.value)"></div>
+              <div class="control-group"><label>Fecha</label><input type="date" id="fechaInput_day6" class="fechaInput" onchange="updateDateField('day6', this.value)"></div>
+            </div>
+            <div id="day6Container"></div>
+          </div>
+      </div>
+
+      <!-- DÍA 7 -->
+      <div id="captureContent_day7" class="capture-content-wrapper" style="display:none;">
+          <div id="tabDay7" class="tabContent">
+            <div style="display:flex;align-items:center;justify-content:space-between; flex-wrap: wrap; gap: 1rem;">
+              <h2 id="titleDay7" style="margin-bottom: 0.5rem;">Reporte Diario</h2>
+              <div style="display:flex;gap:0.5rem; flex-wrap: wrap;">
+                <button class="btnNeon" onclick="resetDay('day7')">Reset</button>
+                <button class="btnNeon" id="addPageBtn_day7" onclick="addPageRow('day7')">+ Página</button>
+                <button class="btnLockDay" id="lockDay7Btn" data-day="day7">
+                    <svg viewBox="0 0 24 24"><path d="M12 17a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm6-9h-1V6a5 5 0 0 0-10 0v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zM9 6a3 3 0 1 1 6 0v2H9V6z"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="header-controls">
+              <div class="control-group"><label>Sucursal</label><input type="text" class="sucursalGlobalInput" oninput="updateSucursal(this.value)"></div>
+              <div class="control-group"><label>Fecha</label><input type="date" id="fechaInput_day7" class="fechaInput" onchange="updateDateField('day7', this.value)"></div>
+            </div>
+            <div id="day7Container"></div>
+          </div>
+      </div>
+
+      <div id="tabWeekly" class="tabContent">
+        <div style="display:flex;align-items:center;justify-content:space-between; flex-wrap: wrap; gap: 1rem;">
+          <h2 style="margin-bottom: 0.5rem;">Resumen Semanal</h2>
+          <div style="display:flex;gap:0.5rem; flex-wrap: wrap;">
+            <button class="btnNeon" onclick="updateWeeklyView()">Refresh</button>
+            <button class="btnNeon" onclick="resetWeek()">Reset</button>
+            <button class="btnLockDay" id="lockAllBtn">
+                <svg viewBox="0 0 24 24"><path d="M12 17a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm6-9h-1V6a5 5 0 0 0-10 0v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zM9 6a3 3 0 1 1 6 0v2H9V6z"/></svg>
+            </button>
+            <button class="btnLockDay" id="unlockAllBtn">
+                <svg viewBox="0 0 24 24"><path d="M12 17a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm6-9h-1V6a5 5 0 0 0-10 0v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zM9 6a3 3 0 1 1 6 0v2H9V6z"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="header-controls">
+            <div class="control-group">
+                <label for="sucursalGlobalW">Sucursal</label>
+                <input type="text" id="sucursalGlobalW" class="sucursalGlobalInput" oninput="updateSucursal(this.value)">
+            </div>
+            </div>
+        <div id="weeklyContainer"></div>
+      </div>
+
+      <div id="tabPremios" class="tabContent">
+        <!-- Content will be added later -->
+      </div>
+
+      <div id="tabManual" class="tabContent">
+        <!-- Content will be added later -->
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <button class="closeModal" id="closePrizeModal">X</button>
+    <h3>Premios de Página <span id="prizeModalPageNo"></span></h3>
+    <div style="display:flex;gap:1rem;flex-wrap:wrap;">
+      <div style="flex:1; min-width:150px;">
+        <h4 style="color:var(--purple-color); text-align:center;">Pendientes</h4>
+        <table>
+          <tbody id="pendingTbody"></tbody>
+        </table>
+        <button class="addPrizeBtn" onclick="addPrizeRow('pending')">+ Pendiente</button>
+      </div>
+      <div style="flex:1; min-width:150px;">
+        <h4 style="color:var(--danger-color); text-align:center;">Pagados</h4>
+        <table>
+          <tbody id="paidTbody"></tbody>
+        </table>
+        <button class="addPrizeBtn"
+          style="color:var(--danger-color); border-color:var(--danger-color);
+                 box-shadow:0 0 5px var(--danger-color);"
+          onclick="addPrizeRow('paid')">+ Pagado</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+
+<script>
+/****************************************************
+ * 0) CONFIGURACIONES GLOBALES
+ ****************************************************/
+const MAX_PAGES_PER_DAY = 50; 
+const DEFAULT_PAGES_COUNT = 20; 
+const API_URL = "http://localhost:5000/api";
+
+let lockedDays = {};
+let isDarkMode = true;
+let saveTimeout = null; 
+
+// Multi-week state
+let currentWeekKey = ""; // YYYY-MM-DD (Monday)
+
+let dataStore = {
+  globalSucursal:"",
+  day1:{ fecha: "", pages:[], overlook:0, overlookNote:"", overlookExtra:[], cash:0, sucursal:0, credito:0, descuento:0, tickets:0, creditTracker:{ pending:[], paid:[] }},
+  day2:{ fecha: "", pages:[], overlook:0, overlookNote:"", overlookExtra:[], cash:0, sucursal:0, credito:0, descuento:0, tickets:0, creditTracker:{ pending:[], paid:[] }},
+  day3:{ fecha: "", pages:[], overlook:0, overlookNote:"", overlookExtra:[], cash:0, sucursal:0, credito:0, descuento:0, tickets:0, creditTracker:{ pending:[], paid:[] }},
+  day4:{ fecha: "", pages:[], overlook:0, overlookNote:"", overlookExtra:[], cash:0, sucursal:0, credito:0, descuento:0, tickets:0, creditTracker:{ pending:[], paid:[] }},
+  day5:{ fecha: "", pages:[], overlook:0, overlookNote:"", overlookExtra:[], cash:0, sucursal:0, credito:0, descuento:0, tickets:0, creditTracker:{ pending:[], paid:[] }},
+  day6:{ fecha: "", pages:[], overlook:0, overlookNote:"", overlookExtra:[], cash:0, sucursal:0, credito:0, descuento:0, tickets:0, creditTracker:{ pending:[], paid:[] }},
+  day7:{ fecha: "", pages:[], overlook:0, overlookNote:"", overlookExtra:[], cash:0, sucursal:0, credito:0, descuento:0, tickets:0, creditTracker:{ pending:[], paid:[] }},
+  weekly:{ caidas:0, adelantoOficina:0 }
+};
+
+let accordionStates={};
+const dayMappings = [
+  {key:"day1", label:"Lunes", offset:0}, {key:"day2", label:"Martes", offset:1},
+  {key:"day3", label:"Miércoles", offset:2}, {key:"day4", label:"Jueves", offset:3},
+  {key:"day5", label:"Viernes", offset:4}, {key:"day6", label:"Sábado", offset:5},
+  {key:"day7", label:"Domingo", offset:6}
+];
+
+// Charts references
+let trendChart = null;
+let volChart = null;
+
+/****************************************************
+ * CLOUD LOGIC
+ ****************************************************/
+function updateCloudStatus(status) {
+    const icon = document.getElementById("cloudStatus");
+    if(!icon) return;
+    if(status === 'saved') {
+        icon.textContent = "☁️"; icon.style.color = "var(--status-sync)"; icon.title = "Sincronizado";
+    } else if (status === 'saving') {
+        icon.textContent = "🔄"; icon.style.color = "var(--status-warn)"; icon.title = "Guardando...";
+    } else if (status === 'error') {
+        icon.textContent = "⚠️"; icon.style.color = "var(--status-err)"; icon.title = "Error de conexión (Guardado Local)";
+    }
+}
+
+async function loadDataForWeek(weekKey) {
+    const storageKey = "beast_data_" + weekKey;
+    let localData = localStorage.getItem(storageKey);
+    
+    if (localData) {
+        try { parseAndSetDataStore(JSON.parse(localData)); } 
+        catch(e) { initializeEmptyDataStore(); }
+    } else {
+        let legacy = localStorage.getItem("dailyReportNeonData2");
+        if(legacy && !localStorage.getItem("beast_legacy_migrated")) {
+             try { parseAndSetDataStore(JSON.parse(legacy)); localStorage.setItem("beast_legacy_migrated", "true"); }
+             catch(e) { initializeEmptyDataStore(); }
+        } else {
+             initializeEmptyDataStore();
+        }
+    }
+
+    updateUIForWeek(weekKey);
+    renderAllDays();
+    updateWeeklyView();
+
+    updateCloudStatus("saving"); 
+    try {
+        // Wrap in try-catch to prevent unhandled rejection alert
+        const res = await fetch(`${API_URL}/week/${weekKey}`).catch(() => null);
+        if(res && res.ok) {
+            const json = await res.json();
+            if(json && json.data) {
+                parseAndSetDataStore(json.data);
+                localStorage.setItem(storageKey, JSON.stringify(dataStore));
+                renderAllDays();
+                updateWeeklyView();
+                updateCloudStatus("saved");
+            } else {
+                if(localData) debouncedCloudSave(); 
+                else updateCloudStatus("saved"); 
+            }
+        } else {
+             updateCloudStatus("error");
+        }
+    } catch(e) {
+        console.error("Offline mode", e);
+        updateCloudStatus("error");
+    }
+}
+
+function debouncedCloudSave() {
+    updateCloudStatus("saving");
+    if(saveTimeout) clearTimeout(saveTimeout);
+    saveTimeout = setTimeout(async () => {
+        if(!currentWeekKey) return;
+        try {
+            const res = await fetch(`${API_URL}/week/${currentWeekKey}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(dataStore)
+            }).catch(() => null);
+            if(res && res.ok) updateCloudStatus("saved");
+            else updateCloudStatus("error");
+        } catch(e) {
+            console.error("Save failed", e);
+            updateCloudStatus("error");
+        }
+    }, 2000); 
+}
+
+function storeData(){ 
+    if(currentWeekKey) {
+        localStorage.setItem("beast_data_" + currentWeekKey, JSON.stringify(dataStore)); 
+        debouncedCloudSave();
+    }
+}
+
+
+/****************************************************
+ * HELPER FUNCTIONS
+ ****************************************************/
+function generateDefaultPages() {
+    let pages = [];
+    for(let p=1; p<=DEFAULT_PAGES_COUNT; p++) {
+        pages.push({
+             pageNo: p,
+             centenas: 0, pulitos: 0, 
+             pendingPrizes: [], paidPrizes: [], totalSalidas: 0
+        });
+    }
+    return pages;
+}
+
+function initializeEmptyDataStore() {
+    for(let i=0; i<=6; i++){ 
+        let dk = "day"+(i+1); 
+         dataStore[dk] = {
+            fecha: "", 
+            pages: generateDefaultPages(), 
+            overlook: 0, overlookNote: "", overlookExtra: [],
+            cash: 0, sucursal: 0, credito: 0, descuento: 0, tickets: 0,
+            creditTracker: { pending: [], paid: [] }
+        };
+    }
+    dataStore.weekly = { caidas: 0, adelantoOficina: 0 };
+    dataStore.globalSucursal = "";
+}
+
+function parseAndSetDataStore(parsedData) {
+      Object.keys(dataStore).forEach(key => { 
+          if (parsedData[key] !== undefined) {
+              if (typeof dataStore[key] === 'object' && dataStore[key] !== null && !Array.isArray(dataStore[key])) {
+                  dataStore[key] = {...dataStore[key], ...parsedData[key]};
+              } else { dataStore[key] = parsedData[key]; }
+          }
+      });
+      for(let i=1; i<=7; i++){ 
+          let dk = "day"+i;
+          if(dataStore[dk]) {
+             if (!dataStore[dk].pages) dataStore[dk].pages = [];
+             dataStore[dk].pages = dataStore[dk].pages.map((page, pIdx) => ({
+                 pageNo: page.pageNo || pIdx + 1,
+                 centenas: page.centenas || 0,
+                 pulitos:  page.pulitos  || 0,
+                 pendingPrizes: page.pendingPrizes || [],
+                 paidPrizes:    page.paidPrizes    || [],
+                 totalSalidas:  page.totalSalidas  || 0
+             }));
+             if (!dataStore[dk].overlookExtra) dataStore[dk].overlookExtra = [];
+             if (!dataStore[dk].creditTracker) dataStore[dk].creditTracker = { pending: [], paid: [] };
+          }
+      }
+}
+
+function getMonday(d) {
+    d = new Date(d); d.setHours(0,0,0,0);
+    const day = d.getDay(); const diff = d.getDate() - day + (day === 0 ? -6 : 1); 
+    return new Date(d.setDate(diff));
+}
+function getLocalISOString(date) {
+    const offset = date.getTimezoneOffset();
+    const dateLocal = new Date(date.getTime() - (offset*60*1000));
+    return dateLocal.toISOString().split('T')[0];
+}
+function formatDateDDMMM(dt){
+    const day = dt.getDate().toString().padStart(2,"0");
+    const monthAbbrs=["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"];
+    const m = monthAbbrs[dt.getMonth()] || "???"; 
+    return `${day}/${m}`;
+}
+
+/****************************************************
+ * INITIALIZATION
+ ****************************************************/
+window.addEventListener("DOMContentLoaded", () => {
+    const today = new Date();
+    const monday = getMonday(today);
+    currentWeekKey = getLocalISOString(monday);
+
+    const weekSelector = document.getElementById("globalWeekSelector");
+    if(weekSelector) {
+        weekSelector.value = currentWeekKey;
+        weekSelector.addEventListener("change", (e) => switchWeek(e.target.value));
+    }
+
+    // Set Default Dashboard Range (Current Month)
+    const dStart = document.getElementById("dashStart");
+    const dEnd = document.getElementById("dashEnd");
+    if (dStart && dEnd) {
+        const y = today.getFullYear(), m = today.getMonth();
+        dStart.value = getLocalISOString(new Date(y, m, 1));
+        dEnd.value = getLocalISOString(new Date(y, m + 1, 0));
+    }
+
+    loadDataForWeek(currentWeekKey);
+
+    for(let i=1;i<=7;i++){ if(lockedDays["day"+i]===undefined) lockedDays["day"+i]= false; }
+    
+    // Auto-load dashboard on start
+    switchView('dashboard');
+    fetchDashStats();
+
+    initTabs(); initLockButtons(); initToggleTheme();
+    initMobileMenu(); 
+    addTabKeyNavigation();
+});
+
+/****************************************************
+ * VIEW ROUTER & DASHBOARD LOGIC
+ ****************************************************/
+function switchView(viewName) {
+    const dash = document.getElementById("dashboardView");
+    const reports = document.getElementById("mainContainer");
+    
+    if (viewName === 'dashboard') {
+        dash.classList.remove("hidden");
+        reports.classList.add("hidden");
+    } else {
+        dash.classList.add("hidden");
+        reports.classList.remove("hidden");
+        // Trigger resize on tables/grid if needed
+    }
+}
+
+async function fetchDashStats() {
+    const s = document.getElementById("dashStart").value;
+    const e = document.getElementById("dashEnd").value;
+    if(!s || !e) return alert("Seleccione rango de fechas");
+
+    // Fetch data from backend
+    try {
+        const res = await fetch(`${API_URL}/stats/range?start=${s}&end=${e}`).catch(() => null);
+        if(!res || !res.ok) {
+            console.warn("Backend no disponible o error en respuesta. Mostrando datos vacíos.");
+            return; 
+        }
+        const json = await res.json();
+        if(json.success) {
+            processDashData(json.data, s, e);
+        }
+    } catch(err) {
+        console.warn("Error silenciado al obtener estadísticas (Offline mode):", err);
+    }
+}
+
+function processDashData(weeksData, startStr, endStr) {
+    const startDt = new Date(startStr);
+    const endDt = new Date(endStr);
+    startDt.setHours(0,0,0,0); endDt.setHours(23,59,59,999);
+
+    let agg = {
+        centenas: 0, pulitos: 0, sales: 0, 
+        outflows: 0, commissions: 0, 
+        cash: 0, sucursal: 0, credit: 0, desc: 0, tickets: 0,
+        pendPrizes: 0
+    };
+
+    // Prepare data for chart
+    let dailyTrends = {}; 
+
+    weeksData.forEach(weekDoc => {
+        const wData = weekDoc.data;
+        if(!wData) return;
+        
+        for(let i=1; i<=7; i++) {
+            const dayKey = 'day'+i;
+            const dObj = wData[dayKey];
+            if(!dObj || !dObj.fecha) continue;
+
+            const dDate = new Date(dObj.fecha + "T00:00:00");
+            if(dDate >= startDt && dDate <= endDt) {
+                // Sum metrics
+                let dayCent = 0, dayPul = 0, dayOut = 0;
+                
+                (dObj.pages||[]).forEach(p => {
+                    dayCent += (p.centenas||0);
+                    dayPul += (p.pulitos||0);
+                    dayOut += (p.totalSalidas||0); // Paid + Pending on page
+                });
+                
+                // Add Overlooks
+                dayOut += (dObj.overlook||0);
+                (dObj.overlookExtra||[]).forEach(x => dayOut += (x.amount||0));
+
+                const daySales = dayCent + dayPul;
+                const dayComm = (dayCent * 0.25) + (dayPul * 0.10);
+
+                agg.centenas += dayCent;
+                agg.pulitos += dayPul;
+                agg.sales += daySales;
+                agg.outflows += dayOut;
+                agg.commissions += dayComm;
+                agg.cash += (dObj.cash||0);
+                agg.sucursal += (dObj.sucursal||0);
+                agg.credit += (dObj.credito||0);
+                agg.desc += (dObj.descuento||0);
+                agg.tickets += (dObj.tickets||0);
+
+                // For chart
+                const dLabel = dObj.fecha; // YYYY-MM-DD
+                if(!dailyTrends[dLabel]) dailyTrends[dLabel] = { sales:0, outflows:0 };
+                dailyTrends[dLabel].sales += daySales;
+                dailyTrends[dLabel].outflows += dayOut;
+            }
+        }
+    });
+
+    const profit = agg.sales - agg.outflows - agg.commissions;
+
+    // Update KPIs
+    document.getElementById("kpiSales").textContent = '$' + agg.sales.toFixed(2);
+    document.getElementById("kpiProfit").textContent = '$' + profit.toFixed(2);
+    document.getElementById("kpiOutflows").textContent = '$' + agg.outflows.toFixed(2);
+    document.getElementById("kpiVolume").textContent = `${agg.centenas} / ${agg.pulitos}`;
+
+    // Update Table
+    const tbody = document.getElementById("dashTableBody");
+    tbody.innerHTML = `
+        <tr><td>Ventas Totales</td><td>$${agg.sales.toFixed(2)}</td></tr>
+        <tr><td>Total Centenas</td><td>$${agg.centenas.toFixed(2)}</td></tr>
+        <tr><td>Total Pulitos</td><td>$${agg.pulitos.toFixed(2)}</td></tr>
+        <tr><td>Total Comisiones (Est.)</td><td>$${agg.commissions.toFixed(2)}</td></tr>
+        <tr><td style="color:var(--danger-color)">Total Salidas</td><td style="color:var(--danger-color)">$${agg.outflows.toFixed(2)}</td></tr>
+        <tr><td><strong>Ganancia Neta</strong></td><td><strong>$${profit.toFixed(2)}</strong></td></tr>
+    `;
+
+    // Update Charts
+    updateCharts(dailyTrends, agg);
+}
+
+function updateCharts(dailyData, agg) {
+    // 1. Trend Chart
+    const labels = Object.keys(dailyData).sort();
+    const salesData = labels.map(l => dailyData[l].sales);
+    const outData = labels.map(l => dailyData[l].outflows);
+
+    const ctx1 = document.getElementById('trendChart').getContext('2d');
+    if(trendChart) trendChart.destroy();
+    
+    // Check if light mode for chart colors
+    const isLight = document.body.classList.contains('light-mode');
+    const gridColor = isLight ? '#d7ccc8' : '#2d3748';
+    const textColor = isLight ? '#5d4037' : '#94a3b8';
+
+    trendChart = new Chart(ctx1, {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [
+                { label: 'Ventas', data: salesData, borderColor: '#06b6d4', backgroundColor: 'rgba(6, 182, 212, 0.1)', fill: true, tension: 0.3 },
+                { label: 'Salidas', data: outData, borderColor: '#ef4444', backgroundColor: 'rgba(239, 68, 68, 0.1)', fill: true, tension: 0.3 }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { labels: { color: textColor } } },
+            scales: {
+                x: { ticks: { color: textColor }, grid: { color: gridColor } },
+                y: { ticks: { color: textColor }, grid: { color: gridColor } }
+            }
+        }
+    });
+
+    // 2. Volume Chart
+    const ctx2 = document.getElementById('volChart').getContext('2d');
+    if(volChart) volChart.destroy();
+
+    volChart = new Chart(ctx2, {
+        type: 'doughnut',
+        data: {
+            labels: ['Centenas', 'Pulitos'],
+            datasets: [{
+                data: [agg.centenas, agg.pulitos],
+                backgroundColor: ['#06b6d4', '#f59e0b'],
+                borderWidth: 0
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position:'bottom', labels: { color: textColor } } }
+        }
+    });
+}
+
+
+function switchWeek(dateStr) {
+    if(!dateStr) return;
+    const selDate = new Date(dateStr + "T00:00:00");
+    const monday = getMonday(selDate);
+    const newKey = getLocalISOString(monday);
+
+    if (newKey !== currentWeekKey) {
+        currentWeekKey = newKey;
+        document.getElementById("globalWeekSelector").value = currentWeekKey;
+        loadDataForWeek(currentWeekKey);
+    }
+}
+
+function updateUIForWeek(weekKey) {
+    const parts = weekKey.split('-');
+    const monDate = new Date(parts[0], parts[1]-1, parts[2]);
+
+    dayMappings.forEach((dm, index) => {
+        let d = new Date(monDate);
+        d.setDate(d.getDate() + dm.offset);
+        let dStr = formatDateDDMMM(d);
+        let isoDate = getLocalISOString(d);
+
+        let btn = document.querySelector(`.sidebar button[data-tab="tabDay${index+1}"]`);
+        if(btn) btn.textContent = `${dm.label} (${dStr})`;
+        
+        let title = document.getElementById(`titleDay${index+1}`);
+        if(title) title.textContent = `Reporte Diario - ${dm.label} - ${dStr}`;
+        
+        let dayKey = `day${index+1}`;
+        if (dataStore[dayKey]) {
+            if(!dataStore[dayKey].fecha) dataStore[dayKey].fecha = isoDate;
+            let inp = document.getElementById(`fechaInput_${dayKey}`);
+            if(inp) inp.value = dataStore[dayKey].fecha;
+        }
+    });
+    applySucursalToAllFields(dataStore.globalSucursal);
+}
+
+
+/****************************************************
+ * CORE APP LOGIC
+ ****************************************************/
+
+// Nueva función para el menú hamburguesa
+function initMobileMenu() {
+    const menuToggle = document.getElementById('menuToggle');
+    const sidebar = document.getElementById('sidebarMenu');
+    const backdrop = document.getElementById('sidebarBackdrop');
+
+    function closeMenu() {
+        sidebar.classList.remove('open');
+        backdrop.classList.remove('active');
+    }
+
+    if(menuToggle && sidebar && backdrop) {
+        menuToggle.addEventListener('click', () => {
+            sidebar.classList.toggle('open');
+            backdrop.classList.toggle('active');
+        });
+        backdrop.addEventListener('click', closeMenu);
+        
+        // Cerrar menú al hacer clic en un botón del sidebar (en móvil)
+        const sidebarBtns = sidebar.querySelectorAll('button');
+        sidebarBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (window.innerWidth <= 1024) {
+                    closeMenu();
+                }
+            });
+        });
+    }
+}
+
+function initTabs(){
+  let tabBtns=document.querySelectorAll(".sidebar .tabBtn");
+  tabBtns.forEach(btn=>{
+    btn.addEventListener("click",(e)=>{
+      tabBtns.forEach(b=>b.classList.remove("active")); 
+      e.currentTarget.classList.add("active");
+      let targetId=e.currentTarget.dataset.tab;
+      
+      // HIDE ALL CONTENT FIRST
+      document.querySelectorAll(".capture-content-wrapper").forEach(cw => cw.style.display = 'none');
+      document.querySelectorAll(".tabContent").forEach(tc=>tc.classList.remove("active"));
+
+      const dayKey = targetId.startsWith("tabDay") ? targetId.replace("tab", "").toLowerCase() : null;
+      
+      // Activate specific content based on ID
+      const targetTab = document.getElementById(targetId);
+      if (targetTab) {
+          targetTab.classList.add("active");
+          
+          if (targetId === 'tabWeekly') {
+              updateWeeklyView();
+              // Ensure daily wrappers are hidden specifically
+              document.querySelectorAll(".capture-content-wrapper").forEach(cw => cw.style.display = 'none');
+          } else if (dayKey) {
+              const captureWrapper = document.getElementById(`captureContent_${dayKey}`);
+              if (captureWrapper) captureWrapper.style.display = 'block';
+          }
+      }
+      
+      updateAddPageButtonState(dayKey); 
+    });
+  });
+  
+   // Set initial state based on active class in sidebar
+   const activeDayTab = document.querySelector('.sidebar .tabBtn.active');
+    if (activeDayTab) {
+        const targetId = activeDayTab.dataset.tab;
+        const dayKey = targetId.startsWith("tabDay") ? targetId.replace("tab", "").toLowerCase() : null;
+        
+        if (dayKey) {
+            updateAddPageButtonState(dayKey);
+            const activeCaptureWrapper = document.getElementById(`captureContent_${dayKey}`);
+            if(activeCaptureWrapper) activeCaptureWrapper.style.display = 'block';
+        } else if (targetId === 'tabWeekly') {
+             updateWeeklyView();
+        }
+    }
+}
+
+function updateAddPageButtonState(dayKey) {
+    if (!dayKey) return; 
+    const addBtn = document.getElementById(`addPageBtn_${dayKey}`);
+    if (addBtn) {
+        addBtn.disabled = dataStore[dayKey] && dataStore[dayKey].pages.length >= MAX_PAGES_PER_DAY;
+    }
+}
+
+function initLockButtons(){
+  for(let i=1;i<=7;i++){
+    let b=document.getElementById("lockDay"+i+"Btn"); if (!b) continue;
+    b.addEventListener("click",(ev)=>{
+      let dk=ev.currentTarget.dataset.day; lockedDays[dk]=!lockedDays[dk];
+      renderDay(dk);
+    });
+  }
+  const lockAllBtn = document.getElementById("lockAllBtn");
+  if (lockAllBtn) {
+    lockAllBtn.addEventListener("click",()=>{
+      for(let i=1;i<=7;i++){ lockedDays["day"+i]=true; } 
+      renderAllDays();
+    });
+  }
+  const unlockAllBtn = document.getElementById("unlockAllBtn");
+  if (unlockAllBtn) {
+    unlockAllBtn.addEventListener("click",()=>{
+      for(let i=1;i<=7;i++){ lockedDays["day"+i]=false; } 
+      renderAllDays();
+    });
+  }
+}
+
+function initToggleTheme(){
+  const toggleBtn = document.getElementById("btnToggleTheme");
+  const savedTheme = localStorage.getItem('themeMode');
+  if (savedTheme === 'light') { isDarkMode = false; document.body.classList.add("light-mode"); }
+  else { isDarkMode = true; document.body.classList.remove("light-mode"); }
+  
+  if (toggleBtn) {
+    toggleBtn.addEventListener("click",()=>{
+      isDarkMode=!isDarkMode;
+      if(isDarkMode){ 
+          document.body.classList.remove("light-mode"); 
+          localStorage.setItem('themeMode', 'dark'); 
+      } else { 
+          document.body.classList.add("light-mode"); 
+          localStorage.setItem('themeMode', 'light'); 
+      }
+      // Re-render charts to update colors
+      if(!document.getElementById("dashboardView").classList.contains("hidden")) {
+          fetchDashStats();
+      }
+    });
+  }
+}
+
+function updateSucursal(val){ dataStore.globalSucursal=val; storeData(); applySucursalToAllFields(val); }
+function applySucursalToAllFields(val){
+  document.querySelectorAll(".sucursalGlobalInput").forEach(inp=>{ if(inp.value!==val) inp.value=val; });
+}
+function updateDateField(dayKey, value) {
+    if (dataStore[dayKey]) {
+        dataStore[dayKey].fecha = value;
+        storeData();
+    }
+}
+
+function renderAllDays(){ for(let i=1;i<=7;i++) renderDay("day"+i); storeData(); }
+
+function renderDay(dayKey){
+  let container=document.getElementById(dayKey+"Container"); if(!container) return;
+  let dayData=dataStore[dayKey]; if (!dayData) return;
+  let locked=lockedDays[dayKey];
+
+  // Update Lock Button Appearance
+  let btnLock = document.getElementById("lock" + dayKey.charAt(0).toUpperCase() + dayKey.slice(1) + "Btn");
+  if(btnLock) {
+      if(locked) {
+          btnLock.classList.add("locked");
+          btnLock.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 17a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm6-9h-1V6a5 5 0 0 0-10 0v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zM9 6a3 3 0 1 1 6 0v2H9V6z"/></svg>';
+      } else {
+          btnLock.classList.remove("locked");
+          btnLock.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 17a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm6-9h-1V6a5 5 0 0 0-10 0v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zM9 6a3 3 0 1 1 6 0v2H9V6z"/><path d="M15 6V7H9V6a3 3 0 0 1 6 0z" fill="none"/></svg>';
+      }
+  }
+
+  updateAddPageButtonState(dayKey); 
+  const fechaInput = document.getElementById(`fechaInput_${dayKey}`);
+  if (fechaInput) { fechaInput.value = dayData.fecha || ""; }
+
+  let html=`
+    <div class="table-responsive">
+    <table class="report-table">
+      <thead>
+        <tr>
+          <th class="col-page">#Pág.</th>
+          <th class="col-data">Centenas</th>
+          <th class="col-data">Pulitos</th>
+          <th class="col-data">Salidas</th>
+          <th class="col-data">Ventas</th>
+        </tr>
+      </thead>
+      <tbody>
+  `;
+  const numPages = dayData.pages.length;
+
+  for(let i = 0; i < numPages; i++) { 
+    const page = dayData.pages[i];
+    if (!page) continue;
+    
+    let cVal=(page.centenas||""); 
+    let pVal=(page.pulitos||"");
+    let salidasVal = page.totalSalidas || 0;
+    let ventasVal = (page.centenas || 0) + (page.pulitos || 0);
+
+    html+=`
+      <tr>
+        <td class="col-page"><button class="pageBtn" onclick="deletePageRow('${dayKey}',${i})" ${locked?'disabled':''}>${page.pageNo}</button></td>
+        <td class="col-data"><input type="number" data-day="${dayKey}" data-pindex="${i}" data-field="centenas" value="${cVal}" onchange="updatePageField(this)" ${locked?'disabled':''}></td>
+        <td class="col-data"><input type="number" data-day="${dayKey}" data-pindex="${i}" data-field="pulitos"  value="${pVal}" onchange="updatePageField(this)" ${locked?'disabled':''}></td>
+        <td class="col-data"><input type="text" readonly value="${salidasVal ? '$'+salidasVal.toFixed(2) : ''}" style="color:${(page.pendingPrizes||[]).reduce((a,v)=>a+v,0) > 0 ? 'var(--purple-color)' : 'var(--danger-color)'}; cursor:pointer;" onclick="openPrizesModal('${dayKey}',${i})"></td>
+        <td class="col-data"><input type="text" readonly value="${ventasVal ? '$'+ventasVal.toFixed(2) : ''}"></td>
+      </tr>
+    `;
+  }
+  if (numPages === 0) {
+      html += `<tr><td colspan="5" style="text-align:center; padding:1rem;">No hay páginas. Agregue una usando el botón '+ Página'.</td></tr>`;
+  }
+  html+="</tbody></table></div>";
+
+  let totalCredPend = (dayData.creditTracker.pending||[]).reduce((acc,obj)=>acc+(parseFloat(obj.amount)||0),0);
+  dayData.credito = totalCredPend;
+
+  let totalPendingPrizesOverall=0;
+  dayData.pages.forEach(pg=>{ totalPendingPrizesOverall+= (pg.pendingPrizes || []).reduce((a,v)=>a+v,0); });
+
+  let t= calcDayTotals(dayKey); 
+  let subT=(t.totalVentas - t.totalSalidas);
+  let sumOptional=(dayData.cash + dayData.sucursal + dayData.credito + dayData.descuento + dayData.tickets);
+  let netBal = subT - sumOptional + totalPendingPrizesOverall;
+  let nbColor= isDarkMode ? "#e2e8f0" : "#000";
+  if(document.body.classList.contains('light-mode')) nbColor = "#000";
+  
+  if(netBal<0) nbColor="var(--success-color)"; else if(netBal>0) nbColor="var(--danger-color)";
+
+  let ovVal=(dayData.overlook||""); 
+  let ovNote= dayData.overlookNote||""; 
+
+  html+=`
+    <div class="totals-section">
+      <h3>Totales</h3>
+      <div class="form-group"><label>Total Centenas</label><input type="text" readonly value="${t.totalCentenas ? '$'+t.totalCentenas.toFixed(2) : ''}"></div>
+      <div class="form-group"><label>Total Pulitos</label><input type="text" readonly value="${t.totalPulitos ? '$'+t.totalPulitos.toFixed(2) : ''}"></div>
+      <div class="form-group" style="align-items:center;">
+        <label>Overlook</label>
+        <input type="number" data-day="${dayKey}" data-field="overlook" max="900000" value="${ovVal}" onchange="updateDayField(this)" ${locked?'disabled':''}>
+        <input type="text" data-day="${dayKey}" data-field="overlookNote" style="margin-left:8px;width:auto; flex-grow:1;" value="${ovNote}" oninput="updateDayNoteField(this)" ${locked?'disabled':''}>
+        <button class="pageBtn" style="background:var(--success-color);margin-left:8px;" onclick="addOverlookRow('${dayKey}')" ${locked?'disabled':''}>Add</button>
+        <button class="pageBtn" style="background:var(--danger-color);margin-left:8px;" onclick="clearMainOverlook('${dayKey}')" ${locked?'disabled':''}>Del</button>
+      </div>
+      <div id="overlookExtraContainer_${dayKey}">`;
+  (dayData.overlookExtra || []).forEach((row,idx)=>{
+    html+=`
+      <div class="form-group" style="align-items:center;">
+        <label>Overlook Extra</label>
+        <input type="number" data-day="${dayKey}" data-oidx="${idx}" data-field="amount" max="900000" value="${row.amount||""}" onchange="updateOverlookExtra(this)" ${locked?'disabled':''} style="width:100px;">
+        <input type="text" data-day="${dayKey}" data-oidx="${idx}" data-field="note" value="${row.note||""}" oninput="updateOverlookExtra(this)" ${locked?'disabled':''} style="margin-left:8px;width:auto; flex-grow:1;">
+        <button class="pageBtn" style="background:var(--success-color);margin-left:8px;" onclick="addOverlookRow('${dayKey}')" ${locked?'disabled':''}>Add</button>
+        <button class="pageBtn" style="background:var(--danger-color);margin-left:8px;" onclick="deleteOverlookRow('${dayKey}',${idx})" ${locked?'disabled':''}>Del</button>
+      </div>`;
+  });
+  html+=`</div>
+      <div class="form-group"><label>Total Salidas (Incl. Overlook)</label><input type="text" readonly style="color:var(--danger-color);" value="${t.totalSalidas ? '$'+t.totalSalidas.toFixed(2) : ''}"></div>
+      <div class="form-group"><label>Total Ventas (Bruto)</label><input type="text" readonly id="totalVentasBruto_${dayKey}" value="${t.totalVentas ? '$'+t.totalVentas.toFixed(2) : ''}"></div>
+    </div>`;
+
+  let isCuadreOpen=accordionStates[dayKey+"_cuadre"]? "block":"none";
+  let isCreditOpen=accordionStates[dayKey+"_credit"]? "block":"none";
+  html+=`
+    <div class="accordion"><div class="accordion-header" onclick="toggleSubSection('${dayKey}_cuadre', '${dayKey}')">Cuadre del Día <span>▼</span></div>
+      <div class="accordion-content" id="cuadre_${dayKey}" style="display:${isCuadreOpen};">${renderCuadreDia(dayKey, netBal, nbColor, totalPendingPrizesOverall)}</div></div>
+    <div class="accordion"><div class="accordion-header" onclick="toggleSubSection('${dayKey}_credit', '${dayKey}')">Créditos Otorgados <span>▼</span></div>
+      <div class="accordion-content" id="credit_${dayKey}" style="display:${isCreditOpen};">${createCreditSection(dayKey, locked)}</div></div>`;
+  container.innerHTML=html;
+}
+
+function toggleSubSection(id, dayKeyToRender){
+  accordionStates[id]= !accordionStates[id];
+  if (dayKeyToRender) renderDay(dayKeyToRender); else renderAllDays();
+}
+function renderCuadreDia(dayKey, netBal, nbColor, totalPendingPrizesOverall){
+  let dayData=dataStore[dayKey]; let t=calcDayTotals(dayKey); let subT=(t.totalVentas-t.totalSalidas);
+  return `
+    <div class="cuadre-section"><h3>Cuadre del Día</h3>
+      <div class="form-group"><label>Ventas (Bruto)</label><input type="text" readonly value="${t.totalVentas ? '$'+t.totalVentas.toFixed(2) : ''}"></div>
+      <div class="form-group"><label>Salidas (Incl. Overlook)</label><input type="text" readonly style="color:var(--danger-color);" value="${t.totalSalidas ? '$'+t.totalSalidas.toFixed(2) : ''}"></div>
+      <div class="form-group"><label>Sub Total (Ventas - Salidas)</label><input type="text" readonly style="color:var(--purple-strong);" value="${subT ? '$'+subT.toFixed(2) : ''}"></div>
+      <div class="form-group"><label>Prem. Pend. (Páginas)</label><input type="text" readonly style="color:var(--purple-color);" value="${totalPendingPrizesOverall ? '$'+totalPendingPrizesOverall.toFixed(2) : ''}"></div>
+      <div class="form-group"><label>Cash</label><input type="number" data-day="${dayKey}" data-field="cash" max="900000" value="${dayData.cash||0}" onchange="updateDayField(this)"></div>
+      <div class="form-group"><label>Sucursal</label><input type="number" data-day="${dayKey}" data-field="sucursal" max="900000" value="${dayData.sucursal||0}" onchange="updateDayField(this)"></div>
+      <div class="form-group"><label>Crédito (Otorgado)</label><input type="number" readonly style="color:var(--purple-color);" value="${dayData.credito ? '$'+dayData.credito.toFixed(2) : ''}"></div>
+      <div class="form-group"><label>Descuento</label><input type="number" data-day="${dayKey}" data-field="descuento" max="900000" value="${dayData.descuento||0}" onchange="updateDayField(this)"></div>
+      <div class="form-group"><label>Tickets</label><input type="number" data-day="${dayKey}" data-field="tickets" max="900000" value="${dayData.tickets||0}" onchange="updateDayField(this)"></div>
+      <div class="form-group"><label>NetBalance</label><input type="text" readonly style="color:${nbColor}; font-weight:bold;" value="${netBal ? netBal.toFixed(2) : '0.00'}"></div>
+    </div>`;
+}
+
+function calcDayTotals(dayKey){
+  let d=dataStore[dayKey]; if(!d) return { totalCentenas:0, totalPulitos:0, totalSalidas:0, totalVentas:0 };
+  let tc=0, tp=0, ts=0; 
+  (d.pages || []).forEach(p=>{ tc+=(p.centenas||0); tp+=(p.pulitos||0); ts+=(p.totalSalidas||0); });
+  ts += (d.overlook||0); (d.overlookExtra || []).forEach(ov=>{ ts += (ov.amount||0); });
+  return { totalCentenas: tc, totalPulitos: tp, totalSalidas: ts, totalVentas: (tc + tp) };
+}
+
+function createCreditSection(dayKey, locked){
+  let dayData = dataStore[dayKey]; if (!dayData || !dayData.creditTracker) { dayData.creditTracker = { pending: [], paid: [] }; }
+  let c = dayData.creditTracker; let pendingHTML="", paidHTML="";
+  (c.pending || []).forEach((item,idx)=>{
+    pendingHTML+=`<tr>
+        <td><button class="pageBtn" style="font-size:1rem;" onclick="deleteCreditRow('${dayKey}','pending',${idx})" ${locked?'disabled':''}>${idx+1}</button></td>
+        <td><input type="text" maxlength="20" onchange="updateCreditItem('${dayKey}','pending',${idx},'client',this.value)" style="width:120px;" value="${item.client||''}" placeholder="Cliente" ${locked?'disabled':''}></td>
+        <td><input type="number" max="900000" onchange="updateCreditItem('${dayKey}','pending',${idx},'amount',this.value)" style="width:100px;" value="${item.amount||''}" placeholder="Monto" ${locked?'disabled':''}></td>
+        <td><button class="paidBtn" onclick="moveCreditItem('${dayKey}',${idx},'pending')" ${locked?'disabled':''}>→Pagado</button></td></tr>`;
+  });
+  (c.paid || []).forEach((item,idx)=>{
+    paidHTML+=`<tr>
+        <td><button class="pageBtn" style="font-size:1rem;" onclick="deleteCreditRow('${dayKey}','paid',${idx})" ${locked?'disabled':''}>${idx+1}</button></td>
+        <td><input type="text" maxlength="20" onchange="updateCreditItem('${dayKey}','paid',${idx},'client',this.value)" style="width:120px;" value="${item.client||''}" placeholder="Cliente" ${locked?'disabled':''}></td>
+        <td><input type="number" max="900000" onchange="updateCreditItem('${dayKey}','paid',${idx},'amount',this.value)" style="width:100px;" value="${item.amount||''}" placeholder="Monto" ${locked?'disabled':''}></td>
+        <td><button class="pendingBtn" onclick="moveCreditItem('${dayKey}',${idx},'paid')" ${locked?'disabled':''}>→Pend</button></td></tr>`;
+  });
+  let totalPend=(c.pending || []).reduce((acc,obj)=>acc+(parseFloat(obj.amount)||0),0);
+  let totalPaid=(c.paid || []).reduce((acc,obj)=>acc+(parseFloat(obj.amount)||0),0);
+  return `<div class="table-responsive"><div style="padding:1rem;"><div style="display:flex;gap:2rem;flex-wrap:wrap;">
+        <div style="flex:1; min-width:280px;"><h4 style="color:var(--purple-color);margin-bottom:0.5rem;">Pendientes</h4><table style="width:100%;border-collapse:collapse;"><thead><tr><th>#</th><th>Cliente</th><th>Monto</th><th>Acción</th></tr></thead><tbody>${pendingHTML}</tbody></table><button class="addPrizeBtn" onclick="addCreditItem('${dayKey}','pending')" ${locked?'disabled':''}>+ Pendiente</button><p>Total Pendiente: <span style="color:var(--purple-color);font-weight:bold;">${totalPend ? '$'+totalPend.toFixed(2) : ''}</span></p></div>
+        <div style="flex:1; min-width:280px;"><h4 style="color:var(--danger-color);margin-bottom:0.5rem;">Pagados</h4><table style="width:100%;border-collapse:collapse;"><thead><tr><th>#</th><th>Cliente</th><th>Monto</th><th>Acción</th></tr></thead><tbody>${paidHTML}</tbody></table><button class="addPrizeBtn" style="color:var(--danger-color);border-color:var(--danger-color);" onclick="addCreditItem('${dayKey}','paid')" ${locked?'disabled':''}>+ Pagado</button><p>Total Pagado: <span style="color:var(--danger-color);font-weight:bold;">${totalPaid ? '$'+totalPaid.toFixed(2) : ''}</span></p></div>
+      </div></div></div>`;
+}
+
+function addCreditItem(dayKey, type){ if (!dataStore[dayKey].creditTracker[type]) dataStore[dayKey].creditTracker[type] = []; dataStore[dayKey].creditTracker[type].push({ client:"", amount:0 }); storeData(); renderDay(dayKey); }
+function deleteCreditRow(dayKey, type, idx){ if(!confirm("¿Eliminar este registro de crédito?")) return; dataStore[dayKey].creditTracker[type].splice(idx,1); dataStore[dayKey].credito = (dataStore[dayKey].creditTracker.pending || []).reduce((acc,o)=>acc+(parseFloat(o.amount)||0),0); storeData(); renderDay(dayKey); }
+function updateCreditItem(dayKey, type, idx, field, valStr){
+  let item=dataStore[dayKey].creditTracker[type][idx];
+  if(field==="client") item.client= valStr.substring(0,20);
+  else if(field==="amount"){ let n=parseFloat(valStr)||0; if(n>900000)n=900000; item.amount=n; }
+  if (type === 'pending') dataStore[dayKey].credito = (dataStore[dayKey].creditTracker.pending || []).reduce((acc,o)=>acc+(parseFloat(o.amount)||0),0);
+  storeData(); renderDay(dayKey);
+}
+function moveCreditItem(dayKey, idx, fromType){
+  let c=dataStore[dayKey].creditTracker; let item=c[fromType][idx]; c[fromType].splice(idx,1);
+  let toType = fromType === "pending" ? "paid" : "pending"; if (!c[toType]) c[toType] = []; c[toType].push(item);
+  dataStore[dayKey].credito = (c.pending || []).reduce((acc,o)=>acc+(parseFloat(o.amount)||0),0); storeData(); renderDay(dayKey);
+}
+
+function addOverlookRow(dayKey){ if (!dataStore[dayKey].overlookExtra) dataStore[dayKey].overlookExtra = []; dataStore[dayKey].overlookExtra.push({amount:0,note:""}); storeData(); renderDay(dayKey); }
+function deleteOverlookRow(dayKey, idx){ if(!confirm("¿Eliminar fila Overlook?")) return; dataStore[dayKey].overlookExtra.splice(idx,1); storeData(); renderDay(dayKey); }
+function updateOverlookExtra(input){
+  let dayKey=input.dataset.day; let idx=parseInt(input.dataset.oidx); let field=input.dataset.field;
+  let valStr=input.value; let row=dataStore[dayKey].overlookExtra[idx];
+  if(field==="amount"){ let n=parseFloat(valStr)||0; if(n>900000)n=900000; row.amount=n; } else { row.note= valStr; }
+  storeData(); renderDay(dayKey);
+}
+function clearMainOverlook(dayKey){ dataStore[dayKey].overlook=0; dataStore[dayKey].overlookNote=""; storeData(); renderDay(dayKey); }
+
+function deletePageRow(dayKey, pageIndexToDelete){ 
+  if(!confirm(`¿Eliminar la página ${dataStore[dayKey].pages[pageIndexToDelete].pageNo}? Esta acción no se puede deshacer.`)) return;
+  
+  dataStore[dayKey].pages.splice(pageIndexToDelete, 1); 
+
+  for(let i = 0; i < dataStore[dayKey].pages.length; i++) {
+    dataStore[dayKey].pages[i].pageNo = i + 1;
+  }
+
+  storeData(); 
+  renderDay(dayKey); 
+}
+
+function addPageRow(dayKey){ 
+    if (dataStore[dayKey].pages.length < MAX_PAGES_PER_DAY) {
+        const newPageNo = dataStore[dayKey].pages.length + 1;
+        dataStore[dayKey].pages.push({
+            pageNo: newPageNo,
+            centenas: 0, pulitos: 0, 
+            pendingPrizes: [], paidPrizes: [], totalSalidas: 0
+        });
+        storeData();
+        renderDay(dayKey);
+    } else {
+        alert("Se ha alcanzado el número máximo de páginas (" + MAX_PAGES_PER_DAY + ").");
+    }
+}
+
+function updatePageField(input){
+  let dayKey=input.dataset.day; let idx=parseInt(input.dataset.pindex); let field=input.dataset.field;
+  let valStr=input.value.trim(); let val=parseFloat(valStr)||0;
+  if(val>900000) val=900000; if(val<0) val=0; input.value = val;
+  dataStore[dayKey].pages[idx][field]=val; storeData(); renderDay(dayKey);
+}
+function updateDayField(input){
+  let dayKey=input.dataset.day; let field=input.dataset.field;
+  let valStr=input.value.trim(); let val=parseFloat(valStr)||0;
+  if(val>900000) val=900000; if(val<0) val=0; input.value = val;
+  dataStore[dayKey][field]=val; storeData(); renderDay(dayKey);
+}
+function updateDayNoteField(input){ dataStore[input.dataset.day].overlookNote=input.value; storeData(); }
+
+let currentModalDayKey=""; let currentModalIndex=0;
+function openPrizesModal(dayKey, idx){
+  currentModalDayKey=dayKey; currentModalIndex=idx;
+  document.getElementById("modalOverlay").style.display="flex";
+  let pageData=dataStore[dayKey].pages[idx];
+  document.getElementById("prizeModalPageNo").textContent=pageData.pageNo;
+  paintPrizeLists();
+}
+document.getElementById("closePrizeModal").addEventListener("click",()=>{
+  document.getElementById("modalOverlay").style.display="none";
+  if (currentModalDayKey) renderDay(currentModalDayKey);
+});
+function paintPrizeLists(){
+  let pageData=dataStore[currentModalDayKey].pages[currentModalIndex];
+  pageData.pendingPrizes = pageData.pendingPrizes || []; pageData.paidPrizes = pageData.paidPrizes || [];
+  let pendingTbody=document.getElementById("pendingTbody"); let paidTbody=document.getElementById("paidTbody");
+  let pendHTML="";
+  pageData.pendingPrizes.forEach((v,i)=>{
+    pendHTML+=`<tr><td><input type="number" max="900000" value="${v||''}" onchange="updatePrizeValue(${i},'pending',this.value)"></td>
+        <td><button class="paidBtn" onclick="movePrize(${i},'pending')">→Pagado</button><button class="paidBtn" style="background:var(--lock-color);" onclick="deletePrize(${i},'pending')">X</button></td></tr>`;
+  });
+  pendingTbody.innerHTML=pendHTML;
+  let paidHTML="";
+  pageData.paidPrizes.forEach((v,i)=>{
+    paidHTML+=`<tr><td><input type="number" max="900000" value="${v||''}" onchange="updatePrizeValue(${i},'paid',this.value)"></td>
+        <td><button class="pendingBtn" onclick="movePrize(${i},'paid')">→Pend</button><button class="paidBtn" style="background:var(--lock-color);" onclick="deletePrize(${i},'paid')">X</button></td></tr>`;
+  });
+  paidTbody.innerHTML=paidHTML;
+}
+function addPrizeRow(type){
+  let pageData=dataStore[currentModalDayKey].pages[currentModalIndex];
+  if(type==="pending") pageData.pendingPrizes.push(0); else pageData.paidPrizes.push(0);
+  paintPrizeLists(); recalcPageSalidas();
+}
+function updatePrizeValue(idx, type, valStr){
+  let pageData=dataStore[currentModalDayKey].pages[currentModalIndex];
+  let n=parseFloat(valStr)||0; if(n>900000)n=900000; if(n<0) n=0;
+  if(type==="pending") pageData.pendingPrizes[idx]=n; else pageData.paidPrizes[idx]=n;
+  const inputs = document.getElementById(type === 'pending' ? 'pendingTbody' : 'paidTbody').querySelectorAll('input[type="number"]');
+  if (inputs[idx]) inputs[idx].value = n;
+  recalcPageSalidas();
+}
+function deletePrize(idx, type){
+  let pageData=dataStore[currentModalDayKey].pages[currentModalIndex];
+  if(type==="pending") pageData.pendingPrizes.splice(idx,1); else pageData.paidPrizes.splice(idx,1);
+  paintPrizeLists(); recalcPageSalidas();
+}
+function movePrize(idx, fromType){
+  let pageData=dataStore[currentModalDayKey].pages[currentModalIndex];
+  if(fromType==="pending"){ let val=pageData.pendingPrizes[idx]; pageData.pendingPrizes.splice(idx,1); pageData.paidPrizes.push(val); }
+  else { let val=pageData.paidPrizes[idx]; pageData.paidPrizes.splice(idx,1); pageData.pendingPrizes.push(val); }
+  paintPrizeLists(); recalcPageSalidas();
+}
+function recalcPageSalidas(){
+  let pageData=dataStore[currentModalDayKey].pages[currentModalIndex];
+  let sumPend= (pageData.pendingPrizes || []).reduce((acc,v)=>acc+(parseFloat(v)||0),0);
+  let sumPaid= (pageData.paidPrizes || []).reduce((acc,v)=>acc+(parseFloat(v)||0),0);
+  pageData.totalSalidas=(sumPend+sumPaid); storeData();
+}
+
+function updateWeeklyView(){
+  let wCont=document.getElementById("weeklyContainer"); if(!wCont) return;
+  let dayTotalsArray=[]; let sumCent=0, sumPul=0, sumSalNetPrizes=0, sumVentNet=0;
+  let sumPendAllPrizes=0, sumCash=0, sumSuc=0, sumCred=0, sumDesc=0, sumTic=0;
+
+  for(let i=1;i<=7;i++){
+    let dk="day"+i; let dayData = dataStore[dk]; if (!dayData) continue;
+    let dailyTotals = calcDayTotals(dk); 
+    sumCent += dailyTotals.totalCentenas; sumPul  += dailyTotals.totalPulitos;
+    sumVentNet += dailyTotals.totalVentas; sumSalNetPrizes += dailyTotals.totalSalidas;
+    let dayPendPrizes = 0; (dayData.pages || []).forEach(pg=>{ dayPendPrizes+= (pg.pendingPrizes || []).reduce((acc,v)=>acc+(parseFloat(v)||0),0); });
+    sumPendAllPrizes += dayPendPrizes; sumCash += (dayData.cash || 0); sumSuc  += (dayData.sucursal || 0);
+    sumCred += (dayData.credito || 0); sumDesc += (dayData.descuento || 0); sumTic  += (dayData.tickets || 0);
+    dayTotalsArray.push(dailyTotals);
+  }
+  let c25 = sumCent * 0.25; let p10 = sumPul * 0.10; let totalCom = c25 + p10;
+  let subTotalComision = sumVentNet - sumSalNetPrizes - totalCom;
+  let caidas = parseFloat(dataStore.weekly.caidas)||0; let adelanto = parseFloat(dataStore.weekly.adelantoOficina)||0;
+  let balOfic = subTotalComision - caidas - adelanto;
+  let boColor= isDarkMode ? "#e2e8f0" : "#000"; 
+  if(document.body.classList.contains('light-mode')) boColor = "#000";
+  if(balOfic > 0) boColor="var(--danger-color)"; else if(balOfic < 0) boColor="var(--success-color)";
+  
+  const dayNames=["Lunes","Martes","Miércoles","Jueves","Viernes","Sábado","Domingo"];
+  let html=`
+  <div class="weekly-card">
+    <h3>Totales por Día</h3>
+    <div class="table-responsive">
+    <table class="weekly-table">
+        <thead>
+            <tr>
+                <th>Día</th>
+                <th>Centenas</th>
+                <th>Pulitos</th>
+                <th>Salidas (Premios+Overlook)</th>
+                <th>Ventas (Bruto)</th>
+            </tr>
+        </thead>
+        <tbody>`;
+  
+  for(let i=0;i<7;i++){
+    const dt = dayTotalsArray[i] || { totalCentenas:0, totalPulitos:0, totalSalidas:0, totalVentas:0 };
+    html+=`<tr>
+             <td>${dayNames[i]}</td>
+             <td>${dt.totalCentenas ? '$'+dt.totalCentenas.toFixed(2) : ''}</td>
+             <td>${dt.totalPulitos ? '$'+dt.totalPulitos.toFixed(2) : ''}</td>
+             <td style="color:var(--danger-color);">${dt.totalSalidas ? '$'+dt.totalSalidas.toFixed(2) : ''}</td>
+             <td>${dt.totalVentas ? '$'+dt.totalVentas.toFixed(2) : ''}</td>
+           </tr>`;
+  }
+  html+=`<tr style="font-weight:bold;">
+           <td>Totales Semana</td>
+           <td>${sumCent ? '$'+sumCent.toFixed(2) : ''}</td>
+           <td>${sumPul ? '$'+sumPul.toFixed(2) : ''}</td>
+           <td style="color:var(--danger-color);">${sumSalNetPrizes ? '$'+sumSalNetPrizes.toFixed(2) : ''}</td>
+           <td>${sumVentNet ? '$'+sumVentNet.toFixed(2) : ''}</td>
+         </tr>
+        </tbody>
+    </table>
+    </div>
+  </div>
+    <div class="cuadre-section"><h3>Resumen Comisión Semanal</h3>
+      <div class="form-group"><label>Total Ventas (Bruto)</label><input type="text" readonly value="${sumVentNet ? '$'+sumVentNet.toFixed(2) : ''}"></div>
+      <div class="form-group"><label>Centenas 25%</label><input type="text" readonly value="${c25 ? '$'+c25.toFixed(2) : ''}"></div>
+      <div class="form-group"><label>Pulitos 10%</label><input type="text" readonly value="${p10 ? '$'+p10.toFixed(2) : ''}"></div>
+      <div class="form-group"><label>Total Comisión</label><input type="text" readonly value="${totalCom ? '$'+totalCom.toFixed(2) : ''}"></div>
+      <div class="form-group"><label>Total Salidas (Premios+Overlook)</label><input type="text" readonly style="color:var(--danger-color);" value="${sumSalNetPrizes ? '$'+sumSalNetPrizes.toFixed(2) : ''}"></div>
+      <div class="form-group"><label>Sub Total (Ventas - Salidas - Comisión)</label><input type="text" readonly style="color:var(--purple-strong); font-weight:bold;" value="${subTotalComision ? '$'+subTotalComision.toFixed(2) : ''}"></div></div>
+    <div class="cuadre-section"><h3>Cuadre Oficina (Semana)</h3>
+      <div class="form-group"><label>Sub Total Anterior</label><input type="text" readonly style="color:var(--purple-strong);" value="${subTotalComision ? '$'+subTotalComision.toFixed(2) : ''}"></div>
+      <div class="form-group"><label>Caídas (20%)</label><input type="number" max="900000" value="${(dataStore.weekly.caidas||"")}" onchange="updateWeeklyField('caidas',this.value)"></div>
+      <div class="form-group"><label>Adelanto Oficina</label><input type="number" max="900000" value="${(dataStore.weekly.adelantoOficina||"")}" onchange="updateWeeklyField('adelantoOficina',this.value)"></div>
+      <div class="form-group"><label>Balance Oficina</label><input type="text" readonly style="color:${boColor}; font-weight:bold;" value="${balOfic ? balOfic.toFixed(2) : '0.00'}"></div></div>
+    <div class="cuadre-section"><h3>Resumen Financiero Semanal (Informativo)</h3>
+      <div class="form-group"><label>Total Premios Pend. (Páginas)</label><input type="text" readonly style="color:var(--purple-color);" value="${sumPendAllPrizes ? '$'+sumPendAllPrizes.toFixed(2) : ''}"></div>
+      <div class="form-group"><label>Total Cash (Suma Diaria)</label><input type="text" readonly value="${sumCash ? '$'+sumCash.toFixed(2) : ''}"></div>
+      <div class="form-group"><label>Total Sucursal (Suma Diaria)</label><input type="text" readonly value="${sumSuc ? '$'+sumSuc.toFixed(2) : ''}"></div>
+      <div class="form-group"><label>Total Crédito Otorgado (Suma Diaria)</label><input type="text" readonly style="color:var(--purple-color);" value="${sumCred ? '$'+sumCred.toFixed(2) : ''}"></div>
+      <div class="form-group"><label>Total Descuento (Suma Diaria)</label><input type="text" readonly value="${sumDesc ? '$'+sumDesc.toFixed(2) : ''}"></div>
+      <div class="form-group"><label>Total Tickets (Suma Diaria)</label><input type="text" readonly value="${sumTic ? '$'+sumTic.toFixed(2) : ''}"></div></div>`;
+  wCont.innerHTML=html;
+}
+function updateWeeklyField(field, valueStr) {
+    let val = parseFloat(valueStr) || 0; if (val < 0) val = 0; if (val > 9000000) val = 9000000;
+    const weeklyInputs = document.querySelectorAll('#weeklyContainer input[type="number"]');
+    weeklyInputs.forEach(input => { if (input.matches(`[onchange*="updateWeeklyField('${field}'"]`)) input.value = val; });
+    dataStore.weekly[field] = val; storeData(); updateWeeklyView();
+}
+
+function resetDay(dayKey){
+  if(!confirm(`¿Resetear todos los datos para ${dayKey}? Esta acción no se puede deshacer.`)) return;
+  dataStore[dayKey]={ 
+    fecha: "", 
+    pages: generateDefaultPages(), 
+    overlook:0, overlookNote:"", overlookExtra:[], cash:0, sucursal:0, credito:0, descuento:0, tickets:0, creditTracker:{ pending:[], paid:[] } 
+  };
+  storeData(); renderDay(dayKey); updateWeeklyView();
+}
+function resetWeek(){
+  if(!confirm("¿Resetear TODA LA SEMANA? ¡Esto no se puede deshacer!")) return;
+  for(let i=0;i<7;i++){ 
+    let dk="day"+(i+1);
+    dataStore[dk]={ 
+        fecha: "", 
+        pages: generateDefaultPages(), 
+        overlook:0, overlookNote:"", overlookExtra:[], cash:0, sucursal:0, credito:0, descuento:0, tickets:0, creditTracker:{pending:[], paid:[]} 
+    };
+  }
+  dataStore.weekly={ caidas:0, adelantoOficina:0 };
+  storeData(); renderAllDays(); updateWeeklyView();
+}
+
+document.getElementById("btnExportPDF").addEventListener("click",()=>{
+  const activeTabContent = document.querySelector(".tabContent.active");
+  if(!activeTabContent){
+    alert("No hay pestaña activa para capturar.");
+    return;
+  }
+
+  let elementToCapture;
+  if (activeTabContent.id.startsWith("tabDay")) {
+    const dayKey = activeTabContent.id.replace("tab", "").toLowerCase();
+    elementToCapture = document.getElementById(`captureContent_${dayKey}`);
+  } else if (activeTabContent.id === "tabWeekly") {
+    elementToCapture = document.getElementById("weeklyContainer"); 
+  } else {
+     elementToCapture = activeTabContent; 
+  }
+  
+  if (!elementToCapture) {
+    alert("No se pudo encontrar el contenido para capturar.");
+    return;
+  }
+
+  const accordionsToHide = elementToCapture.querySelectorAll(".accordion");
+  const originalAccordionDisplays = [];
+  accordionsToHide.forEach(acc => {
+      originalAccordionDisplays.push(acc.style.display);
+      acc.style.display = "none";
+  });
+
+
+  setTimeout(()=>{
+    html2canvas(elementToCapture,{ 
+        scale: window.devicePixelRatio || 2, 
+        useCORS: true, 
+        logging: false,
+        scrollY: -window.scrollY 
+    }).then(canvas=>{
+      accordionsToHide.forEach((acc, index) => {
+          acc.style.display = originalAccordionDisplays[index];
+      });
+
+      let link=document.createElement("a");
+      const h2Element = activeTabContent.querySelector('h2');
+      let fileNameBase = activeTabContent.id; 
+      if (h2Element && h2Element.textContent) {
+          const parts = h2Element.textContent.split(' - ');
+          if (parts.length > 1) {
+              fileNameBase = parts[1].trim(); 
+          }
+      }
+      const safeFileName = fileNameBase.replace(/[^a-z0-9]/gi, '_').toLowerCase();
+      link.download = `Reporte_${safeFileName||'captura'}.png`; 
+      link.href=canvas.toDataURL("image/png"); 
+      link.click();
+    }).catch(err=>{
+      console.error("Error en html2canvas:", err); 
+      alert("Error al generar la captura.");
+      accordionsToHide.forEach((acc, index) => {
+          acc.style.display = originalAccordionDisplays[index];
+      });
+    });
+  }, 300); 
+});
+
+document.getElementById("btnExportExcel").addEventListener("click",()=>{
+  let activeTab=document.querySelector(".tabContent.active"); if(!activeTab){ alert("No hay pestaña activa."); return; }
+  let tabId=activeTab.id; if(!tabId.startsWith("tabDay")){ alert("Esta función exporta sólo el reporte diario."); return; }
+  let dayKey="day"+ tabId.replace("tabDay",""); let dayData=dataStore[dayKey];
+  if(!dayData || !dayData.pages || dayData.pages.length === 0){ alert("No hay datos de páginas en "+dayKey + "."); return; }
+  let lines=[];
+  lines.push("Página,Centenas,Pulitos,Total Salidas Pagina,Ventas Pagina"); 
+  dayData.pages.forEach(p=>{ 
+    const ventasPagina = (p.centenas||0) + (p.pulitos||0);
+    lines.push(`${p.pageNo},${p.centenas||0},${p.pulitos||0},${p.totalSalidas||0},${ventasPagina}`);
+  });
+  let csv= lines.join("\n"); let blob= new Blob([csv], { type:"text/csv;charset=utf-8;" });
+  let url=URL.createObjectURL(blob); let a=document.createElement("a"); a.href=url;
+  a.download="Reporte_"+dayKey+".csv"; document.body.appendChild(a); a.click();
+  document.body.removeChild(a); URL.revokeObjectURL(url);
+});
+
+function addTabKeyNavigation(){
+  document.addEventListener("keydown",(e)=>{
+    if(e.key!=="Tab" && e.key!=="Enter") return; let el=e.target;
+    if(!el.matches("input[type='number'], input[type='text'], input[type='date']")) return; 
+    if(el.closest('.modal')) return;
+    const activeTabContent = document.querySelector('.tabContent.active'); if (!activeTabContent) return;
+    
+    let allPossibleInputs = [];
+    const headerControls = activeTabContent.querySelector('.header-controls');
+    if(headerControls) allPossibleInputs.push(...Array.from(headerControls.querySelectorAll("input[type='text']:not([readonly]):not([disabled]), input[type='date']:not([readonly]):not([disabled])")));
+
+    const dayContainer = activeTabContent.querySelector('[id$="Container"]'); 
+    const totalsSection = activeTabContent.querySelector('.totals-section');
+    if (dayContainer) allPossibleInputs.push(...Array.from(dayContainer.querySelectorAll("input[type='number']:not([readonly]):not([disabled]), input[type='text']:not([readonly]):not([disabled])")));
+    if (totalsSection) allPossibleInputs.push(...Array.from(totalsSection.querySelectorAll("input[type='number']:not([readonly]):not([disabled]), input[type='text']:not([readonly]):not([disabled])")));
+    activeTabContent.querySelectorAll('.cuadre-section, .accordion-content[id*="credit_"]').forEach(section => {
+        if (section.offsetParent !== null) { 
+             allPossibleInputs.push(...Array.from(section.querySelectorAll("input[type='number']:not([readonly]):not([disabled]), input[type='text']:not([readonly]):not([disabled])")));
+        }
+    });
+    let inputs = allPossibleInputs.filter(input => input.offsetParent !== null && !input.disabled);
+    if (inputs.length === 0) return; let idx = inputs.indexOf(el); if(idx < 0) return;
+    e.preventDefault(); let step = (e.shiftKey && e.key === "Tab") ? -1 : +1;
+    let nextIdx = idx + step; if(nextIdx < 0) nextIdx = inputs.length - 1; if(nextIdx >= inputs.length) nextIdx = 0;
+    if(inputs[nextIdx]){ inputs[nextIdx].focus(); if(inputs[nextIdx].select) inputs[nextIdx].select(); }
+  });
+}
+
+</script>
+</body>
+</html>
